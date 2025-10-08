@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>點數系統 FIFO 模擬 Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container mx-auto p-8">
+        <h1 class="text-3xl font-bold mb-8 text-center">點數系統 FIFO 模擬 Demo</h1>
+
+        <!-- Top Section: 2x2 Grid -->
+        <div class="grid md:grid-cols-2 gap-8 mb-8">
+            <!-- 操作 (購買 + 消費) -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-2xl font-semibold mb-4">1. 操作</h2>
+                <div class="space-y-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-2">購買/贈送</h3>
+                        <div class="flex flex-col space-y-2">
+                            <button id="buy-2000" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                                買 2000 點 (送 250 點)
+                            </button>
+                            <button id="buy-1000" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                                買 1000 點 (送 100 點)
+                            </button>
+                            <button id="grant-marketing-points" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                                贈送行銷點數 (100 點)
+                            </button>
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+
+            <!-- user_wallet -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-2xl font-semibold mb-4">2. user_wallet</h2>
+                <div id="overview" class="grid grid-cols-3 gap-4 text-center">
+                    <div>
+                        <p class="text-gray-500">總點數</p>
+                        <p id="total-points" class="text-3xl font-bold">0</p>
+                    </div>
+                    <div>
+                        <p class="text-gray-500">總有償點數</p>
+                        <p id="total-paid-points" class="text-3xl font-bold text-green-600">0</p>
+                    </div>
+                    <div>
+                        <p class="text-gray-500">總無償點數</p>
+                        <p id="total-unpaid-points" class="text-3xl font-bold text-blue-600">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 點數退款 -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-2xl font-semibold mb-4">3. 點數退款</h2>
+                <div class="flex flex-col">
+                    <p class="text-gray-600 mb-4 text-sm">此操作會將所有「有償點數」與「買點附贈」的餘額歸零。</p>
+                    <button id="refund-points" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                        執行退款
+                    </button>
+                </div>
+            </div>
+
+            <!-- 退款轉點數 -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-2xl font-semibold mb-4">4. 退款轉點數</h2>
+                <div class="flex flex-col space-y-4">
+                     <p class="text-gray-600 text-sm">模擬訂單退款，將金額轉為「有償點數」。</p>
+                    <div class="flex items-center space-x-2">
+                        <input type="number" id="refund-to-points-amount" placeholder="輸入轉點金額" class="flex-grow p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <button id="refund-to-points-btn" class="bg-teal-500 hover:bg-teal-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                            執行
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+
+        <!-- Spend History Section -->
+        <div class="bg-white p-6 rounded-lg shadow-md mb-8">
+            <h2 class="text-2xl font-semibold mb-4">消費歷史與操作 (v2025 Orders)</h2>
+            <div class="space-y-4">
+                <div class="flex items-center space-x-2 p-4 bg-gray-50 rounded-lg">
+                    <input type="number" id="spend-amount" placeholder="輸入消費點數" class="flex-grow p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    <button id="spend-points" class="bg-purple-500 hover:bg-purple-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                        消費
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full">
+                        <thead class="bg-gray-200">
+                            <tr>
+                                <th class="px-4 py-2 text-left">v2025_order_id</th>
+                                <th class="px-4 py-2 text-left">消費總額</th>
+                                <th class="px-4 py-2 text-left">時間</th>
+                                <th class="px-4 py-2 text-left">狀態</th>
+                                <th class="px-4 py-2 text-left">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="spend-history-table-body">
+                            <!-- Spend history will be rendered here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Middle Section: 2 Columns -->
+        <div class="grid md:grid-cols-2 gap-8 mb-8">
+            <!-- 有償點數訂單 -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-2xl font-semibold mb-4">4. 有償點數訂單 (Point Orders)</h2>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full">
+                        <thead class="bg-gray-200">
+                            <tr>
+                                <th class="px-4 py-2 text-left">ID</th>
+                                <th class="px-4 py-2 text-left">來源</th>
+                                <th class="px-4 py-2 text-left">初始點數</th>
+                                <th class="px-4 py-2 text-left">建立時間</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orders-table-body">
+                            <!-- JS 會動態插入資料 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 無償點數獎勵 -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-2xl font-semibold mb-4">5. 無償點數獎勵 (Point Rewards)</h2>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full">
+                        <thead class="bg-gray-200">
+                            <tr>
+                                <th class="px-4 py-2 text-left">ID</th>
+                                <th class="px-4 py-2 text-left">類型</th>
+                                <th class="px-4 py-2 text-left">初始點數</th>
+                                <th class="px-4 py-2 text-left">建立時間</th>
+                                <th class="px-4 py-2 text-left">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rewards-table-body">
+                            <!-- JS 會動態插入資料 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Section: 1 Column -->
+        <div class="bg-white p-6 rounded-lg shadow-md">
+            <h2 class="text-2xl font-semibold mb-4">6. 點數帳本 (Point Ledgers)</h2>
+            <div class="overflow-x-auto">
+                <table class="min-w-full">
+                    <thead class="bg-gray-200">
+                        <tr>
+                            <th class="px-4 py-2 text-left">Ledger ID</th>
+                            <th class="px-4 py-2 text-left">Ledgertable ID</th>
+                            <th class="px-4 py-2 text-left">V2025_order_id</th>
+                            <th class="px-4 py-2 text-left">Transaction Type</th>
+                            <th class="px-4 py-2 text-left">Point</th>
+                            <th class="px-4 py-2 text-left">Balance</th>
+                            <th class="px-4 py-2 text-left">Created At</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ledgers-table-body">
+                        <!-- JS 會動態插入資料 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const ledgersBody = document.getElementById('ledgers-table-body');
+            const totalPointsEl = document.getElementById('total-points');
+            const totalPaidPointsEl = document.getElementById('total-paid-points');
+            const totalUnpaidPointsEl = document.getElementById('total-unpaid-points');
+            const spendAmountInput = document.getElementById('spend-amount');
+            const spendHistoryBody = document.getElementById('spend-history-table-body');
+
+            // --- Data Structures ---
+            let sources = [];
+            let ledgers = [];
+            let spendTransactions = [];
+            let sourceIdCounter = 1;
+            let ledgerIdCounter = 1;
+            let v2025OrderCounter = 1;
+
+            // --- Priority Mapping ---
+            const priorities = {
+                MARKETING: 1,
+                PAID: 2,
+                BONUS: 3,
+            };
+            const typeNames = {
+                1: '行銷贈點',
+                2: '有償點數',
+                3: '買點附贈'
+            };
+            const transactionTypeNames = {
+                ADD: '增加',
+                SPEND: '減少',
+                EXPIRE: '過期',
+                REFUND: '退款',
+                SPEND_REFUND: '消費退款',
+                REFUND_TO_POINTS: '退款轉點'
+            };
+
+            // --- RENDER FUNCTION ---
+            function render() {
+                const ordersBody = document.getElementById('orders-table-body');
+                const rewardsBody = document.getElementById('rewards-table-body');
+
+                // Clear tables
+                ordersBody.innerHTML = '';
+                rewardsBody.innerHTML = '';
+                ledgersBody.innerHTML = '';
+                spendHistoryBody.innerHTML = '';
+
+                // Render sources
+                sources.forEach(source => {
+                    if (source.priority === priorities.PAID) {
+                        const row = document.createElement('tr');
+                        row.classList.add('border-b');
+                        row.innerHTML = `
+                            <td class="px-4 py-2">${source.id}</td>
+                            <td class="px-4 py-2 font-medium">${source.sub_type}</td>
+                            <td class="px-4 py-2">${source.initialAmount}</td>
+                            <td class="px-4 py-2">${source.createdAt.toLocaleTimeString()}</td>
+                        `;
+                        ordersBody.appendChild(row);
+                    } else { // MARKETING or BONUS
+                        const row = document.createElement('tr');
+                        row.classList.add('border-b');
+                        const lastLedger = ledgers.slice().reverse().find(l => l.sourceId === source.id);
+                        const currentBalance = lastLedger ? lastLedger.balance : 0;
+                        row.innerHTML = `
+                            <td class="px-4 py-2">${source.id}</td>
+                            <td class="px-4 py-2">${typeNames[source.priority]}</td>
+                            <td class="px-4 py-2">${source.initialAmount}</td>
+                            <td class="px-4 py-2">${source.createdAt.toLocaleTimeString()}</td>
+                            <td class="px-4 py-2">
+                                <button class="expire-btn bg-red-500 hover:bg-red-600 text-white text-xs py-1 px-2 rounded disabled:bg-gray-400" data-source-id="${source.id}" ${currentBalance === 0 ? 'disabled' : ''}>
+                                    設為過期
+                                </button>
+                            </td>
+                        `;
+                        rewardsBody.appendChild(row);
+                    }
+                });
+
+                // Render ledgers
+                ledgers.forEach(ledger => {
+                    const row = document.createElement('tr');
+                    row.classList.add('border-b');
+                    row.innerHTML = `
+                        <td class="px-4 py-2">${ledger.id}</td>
+                        <td class="px-4 py-2">${ledger.sourceId}</td>
+                        <td class="px-4 py-2 text-gray-500">${ledger.v2025_order_id || ''}</td>
+                        <td class="px-4 py-2">${ledger.transactionType}</td>
+                        <td class="px-4 py-2 ${ledger.point > 0 ? 'text-green-600' : 'text-red-600'} font-semibold">${ledger.point}</td>
+                        <td class="px-4 py-2">${ledger.balance}</td>
+                        <td class="px-4 py-2">${ledger.createdAt.toLocaleTimeString()}</td>
+                    `;
+                    ledgersBody.appendChild(row);
+                });
+
+                // Render Spend History
+                spendTransactions.forEach(tx => {
+                    const row = document.createElement('tr');
+                    row.classList.add('border-b');
+                    row.innerHTML = `
+                        <td class="px-4 py-2">${tx.id}</td>
+                        <td class="px-4 py-2">${tx.amount}</td>
+                        <td class="px-4 py-2">${tx.createdAt.toLocaleTimeString()}</td>
+                        <td class="px-4 py-2">${tx.refunded ? '<span class="text-gray-500">已退款</span>' : '<span class="text-green-600">完成</span>'}</td>
+                        <td class="px-4 py-2">
+                            <button class="refund-spend-btn bg-cyan-500 hover:bg-cyan-600 text-white text-xs py-1 px-2 rounded disabled:bg-gray-400" data-tx-id="${tx.id}" ${tx.refunded ? 'disabled' : ''}>
+                                退回點數
+                            </button>
+                        </td>
+                    `;
+                    spendHistoryBody.appendChild(row);
+                });
+                
+                // --- Calculate and Render Totals ---
+                let totalPaid = 0;
+                let totalUnpaid = 0;
+                const sourceBalances = new Map();
+                ledgers.slice().reverse().forEach(ledger => {
+                    if (!sourceBalances.has(ledger.sourceId)) {
+                        sourceBalances.set(ledger.sourceId, ledger.balance);
+                    }
+                });
+                sources.forEach(source => {
+                    const balance = sourceBalances.get(source.id) || 0;
+                    if (source.priority === priorities.PAID) {
+                        totalPaid += balance;
+                    } else {
+                        totalUnpaid += balance;
+                    }
+                });
+                totalPointsEl.textContent = totalPaid + totalUnpaid;
+                totalPaidPointsEl.textContent = totalPaid;
+                totalUnpaidPointsEl.textContent = totalUnpaid;
+            }
+
+            // --- BUY LOGIC ---
+            function buyPoints(paidAmount, bonusAmount) {
+                const now = new Date();
+                const paidSource = {
+                    id: `ORD-${sourceIdCounter++}`,
+                    priority: priorities.PAID,
+                    sub_type: '購買',
+                    initialAmount: paidAmount,
+                    createdAt: now,
+                };
+                sources.push(paidSource);
+                ledgers.push({
+                    id: ledgerIdCounter++,
+                    sourceId: paidSource.id,
+                    v2025_order_id: null,
+                    transactionType: transactionTypeNames.ADD,
+                    point: paidAmount,
+                    balance: paidAmount,
+                    createdAt: now,
+                });
+                if (bonusAmount > 0) {
+                    const bonusSource = {
+                        id: `REW-${sourceIdCounter++}`,
+                        priority: priorities.BONUS,
+                        initialAmount: bonusAmount,
+                        createdAt: now,
+                    };
+                    sources.push(bonusSource);
+                    ledgers.push({
+                        id: ledgerIdCounter++,
+                        sourceId: bonusSource.id,
+                        v2025_order_id: null,
+                        transactionType: transactionTypeNames.ADD,
+                        point: bonusAmount,
+                        balance: bonusAmount,
+                        createdAt: now,
+                    });
+                }
+                render();
+            }
+
+            // --- GRANT MARKETING POINTS LOGIC ---
+            function grantMarketingPoints(amount) {
+                const now = new Date();
+                const marketingSource = {
+                    id: `MKT-${sourceIdCounter++}`,
+                    priority: priorities.MARKETING,
+                    initialAmount: amount,
+                    createdAt: now,
+                };
+                sources.push(marketingSource);
+                ledgers.push({
+                    id: ledgerIdCounter++,
+                    sourceId: marketingSource.id,
+                    v2025_order_id: null,
+                    transactionType: transactionTypeNames.ADD,
+                    point: amount,
+                    balance: amount,
+                    createdAt: now,
+                });
+                render();
+            }
+
+            // --- SPEND LOGIC ---
+            function spendPoints() {
+                let amountToSpend = parseInt(spendAmountInput.value, 10);
+                if (isNaN(amountToSpend) || amountToSpend <= 0) {
+                    alert('請輸入有效的消費點數！');
+                    return;
+                }
+
+                const sourceBalances = new Map();
+                ledgers.slice().reverse().forEach(ledger => {
+                    if (!sourceBalances.has(ledger.sourceId)) {
+                        sourceBalances.set(ledger.sourceId, { balance: ledger.balance, source: sources.find(s => s.id === ledger.sourceId) });
+                    }
+                });
+
+                const availableSources = Array.from(sourceBalances.values()).filter(item => item.balance > 0).sort((a, b) => {
+                    const isAMarketing = a.source.priority === priorities.MARKETING;
+                    const isBMarketing = b.source.priority === priorities.MARKETING;
+                    if (isAMarketing !== isBMarketing) return isAMarketing ? -1 : 1;
+                    if (a.source.createdAt.getTime() !== b.source.createdAt.getTime()) return a.source.createdAt.getTime() - b.source.createdAt.getTime();
+                    return a.source.priority - b.source.priority;
+                });
+                
+                const totalAvailable = availableSources.reduce((sum, item) => sum + item.balance, 0);
+                if (amountToSpend > totalAvailable) {
+                    alert(`點數不足！目前總點數為 ${totalAvailable}，無法消費 ${amountToSpend} 點。`);
+                    return;
+                }
+
+                const now = new Date();
+                const v2025OrderId = `V-ORD-${v2025OrderCounter++}`;
+                const spendTx = { id: v2025OrderId, amount: amountToSpend, createdAt: now, refunded: false };
+                spendTransactions.push(spendTx);
+
+                let amountLeftToSpend = amountToSpend;
+                for (const item of availableSources) {
+                    if (amountLeftToSpend <= 0) break;
+                    const amountToDeduct = Math.min(amountLeftToSpend, item.balance);
+                    const newBalance = item.balance - amountToDeduct;
+                    ledgers.push({
+                        id: ledgerIdCounter++,
+                        sourceId: item.source.id,
+                        v2025_order_id: v2025OrderId,
+                        transactionType: transactionTypeNames.SPEND,
+                        point: -amountToDeduct,
+                        balance: newBalance,
+                        createdAt: now,
+                    });
+                    amountLeftToSpend -= amountToDeduct;
+                }
+
+                spendAmountInput.value = '';
+                render();
+            }
+
+            // --- SPEND REFUND LOGIC ---
+            function refundSpend(v2025OrderId) {
+                const spendTx = spendTransactions.find(tx => tx.id === v2025OrderId);
+                if (!spendTx || spendTx.refunded) return;
+
+                const now = new Date();
+                const ledgersToRefund = ledgers.filter(l => l.v2025_order_id === v2025OrderId);
+
+                ledgersToRefund.forEach(spendLedger => {
+                    const lastLedgerOfSource = ledgers.slice().reverse().find(l => l.sourceId === spendLedger.sourceId);
+                    const currentBalance = lastLedgerOfSource ? lastLedgerOfSource.balance : 0;
+                    const refundAmount = Math.abs(spendLedger.point);
+
+                    ledgers.push({
+                        id: ledgerIdCounter++,
+                        sourceId: spendLedger.sourceId,
+                        v2025_order_id: v2025OrderId, // Link to the original spend transaction
+                        transactionType: transactionTypeNames.SPEND_REFUND,
+                        point: refundAmount,
+                        balance: currentBalance + refundAmount,
+                        createdAt: now,
+                    });
+                });
+
+                spendTx.refunded = true;
+                render();
+            }
+
+            // --- EXPIRE LOGIC ---
+            function expireSource(sourceId) {
+                const lastLedger = ledgers.slice().reverse().find(l => l.sourceId === sourceId);
+                const currentBalance = lastLedger ? lastLedger.balance : 0;
+                if (currentBalance > 0) {
+                    ledgers.push({
+                        id: ledgerIdCounter++,
+                        sourceId: sourceId,
+                        v2025_order_id: null,
+                        transactionType: transactionTypeNames.EXPIRE,
+                        point: -currentBalance,
+                        balance: 0,
+                        createdAt: new Date(),
+                    });
+                    render();
+                }
+            }
+
+            // --- REFUND LOGIC ---
+            function refundPoints() {
+                const now = new Date();
+                const sourcesToRefund = sources.filter(s => s.priority === priorities.PAID || s.priority === priorities.BONUS);
+                let changesMade = false;
+                sourcesToRefund.forEach(source => {
+                    const lastLedger = ledgers.slice().reverse().find(l => l.sourceId === source.id);
+                    const currentBalance = lastLedger ? lastLedger.balance : 0;
+                    if (currentBalance > 0) {
+                        ledgers.push({
+                            id: ledgerIdCounter++,
+                            sourceId: source.id,
+                            v2025_order_id: null,
+                            transactionType: transactionTypeNames.REFUND,
+                            point: -currentBalance,
+                            balance: 0,
+                            createdAt: now,
+                        });
+                        changesMade = true;
+                    }
+                });
+                if (changesMade) render();
+            }
+
+            // --- REFUND TO POINTS LOGIC ---
+            function refundToPoints(amount) {
+                if (isNaN(amount) || amount <= 0) {
+                    alert('請輸入有效的轉點金額！');
+                    return;
+                }
+                const now = new Date();
+                const refundSource = {
+                    id: `RFD-${sourceIdCounter++}`,
+                    priority: priorities.PAID,
+                    sub_type: '退款轉點',
+                    initialAmount: amount,
+                    createdAt: now,
+                };
+                sources.push(refundSource);
+                ledgers.push({
+                    id: ledgerIdCounter++,
+                    sourceId: refundSource.id,
+                    v2025_order_id: null,
+                    transactionType: transactionTypeNames.REFUND_TO_POINTS,
+                    point: amount,
+                    balance: amount,
+                    createdAt: now,
+                });
+                render();
+            }
+
+            // --- EVENT LISTENERS ---
+            document.getElementById('buy-2000').addEventListener('click', () => buyPoints(2000, 250));
+            document.getElementById('buy-1000').addEventListener('click', () => buyPoints(1000, 100));
+            document.getElementById('grant-marketing-points').addEventListener('click', () => grantMarketingPoints(100));
+            document.getElementById('spend-points').addEventListener('click', spendPoints);
+            document.getElementById('refund-points').addEventListener('click', () => {
+                if (confirm('您確定要執行退款嗎？此操作會將所有「有償點數」與「買點附贈」的餘額歸零。')) {
+                    refundPoints();
+                }
+            });
+            document.getElementById('refund-to-points-btn').addEventListener('click', () => {
+                const amountInput = document.getElementById('refund-to-points-amount');
+                const amount = parseInt(amountInput.value, 10);
+                refundToPoints(amount);
+                amountInput.value = '';
+            });
+            document.getElementById('rewards-table-body').addEventListener('click', (event) => {
+                if (event.target.classList.contains('expire-btn')) {
+                    const sourceId = event.target.getAttribute('data-source-id');
+                    if (confirm(`您確定要將點數來源 ${sourceId} 設為過期嗎？此操作無法復原。`)) {
+                        expireSource(sourceId);
+                    }
+                }
+            });
+            spendHistoryBody.addEventListener('click', (event) => {
+                if (event.target.classList.contains('refund-spend-btn')) {
+                    const txId = event.target.getAttribute('data-tx-id');
+                    if (confirm(`您確定要退回這筆 ${txId} 的消費嗎？`)) {
+                        refundSpend(txId);
+                    }
+                }
+            });
+
+            // Initial render
+            render();
+        });
+    </script>
